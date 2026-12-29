@@ -10,6 +10,7 @@ import receiverRoutes from "./routes/receiver.js"
 import notificationRoutes from "./routes/notification.js"
 
 dotenv.config()
+console.log("MongoDB URI loaded:", !!process.env.MONGODB_URI)
 
 const app = express()
 const server = http.createServer(app)

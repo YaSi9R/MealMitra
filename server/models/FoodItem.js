@@ -9,9 +9,20 @@ const foodItemSchema = new mongoose.Schema({
     enum: ["Cooked", "Raw", "Packaged", "Bakery", "Dairy", "Fruits", "Vegetables"],
     required: true,
   },
-  quantity: { type: Number, required: true },
+  quantity: {
+  type: Number,
+  required: true,
+  min: [0.01, "Quantity must be greater than zero"],
+  },
   unit: { type: String, enum: ["kg", "liters", "pieces", "boxes"], required: true },
-  expiryTime: { type: Date, required: true },
+  expiryTime: {
+  type: Date,
+  required: true,
+  validate: {
+    validator: (value) => !Number.isNaN(value.getTime()),
+    message: "Please provide a valid expiry date",
+  },
+  },
   pickupLocation: {
     type: {
       type: String,

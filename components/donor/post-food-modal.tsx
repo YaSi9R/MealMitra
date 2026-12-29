@@ -1,11 +1,11 @@
+
 "use client"
 
 import type React from "react"
-
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { X, MapPin } from 'lucide-react'
+import { X, MapPin, LocateFixed } from "lucide-react"
 
 interface PostFoodModalProps {
   onClose: () => void
@@ -14,6 +14,10 @@ interface PostFoodModalProps {
 
 export default function PostFoodModal({ onClose, onSubmit }: PostFoodModalProps) {
   const [loading, setLoading] = useState(false)
+  const [locationLoading, setLocationLoading] = useState(false)
+  const [locationError, setLocationError] = useState("")
+  const [locationObtained, setLocationObtained] = useState(false)
+
   const [formData, setFormData] = useState({
     title: "",
     quantity: "",
@@ -22,22 +26,112 @@ export default function PostFoodModal({ onClose, onSubmit }: PostFoodModalProps)
     expiryTime: "",
     address: "",
     description: "",
-    latitude: "28.6139",
-    longitude: "77.2090",
+    latitude: "",
+    longitude: "",
   })
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    })
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
+  ) => {
+    const { name, value } = e.target
+
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }))
+
+    if (name === "latitude" || name === "longitude") {
+      setLocationObtained(false)
+    }
+  }
+
+  // Get donor's current GPS location
+  const handleGetLocation = () => {
+    setLocationError("")
+
+    if (!navigator.geolocation) {
+      setLocationError("Geolocation is not supported by your browser.")
+      return
+    }
+
+    setLocationLoading(true)
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const latitude = position.coords.latitude
+        const longitude = position.coords.longitude
+
+        setFormData((prev) => ({
+          ...prev,
+          latitude: latitude.toString(),
+          longitude: longitude.toString(),
+        }))
+
+        setLocationObtained(true)
+        setLocationLoading(false)
+      },
+      (error) => {
+        let message = "Unable to retrieve your location."
+
+        if (error.code === error.PERMISSION_DENIED) {
+          message = "Location permission denied. Please allow location access in your browser."
+        } else if (error.code === error.POSITION_UNAVAILABLE) {
+          message = "Your current location is unavailable. Please try again."
+        } else if (error.code === error.TIMEOUT) {
+          message = "Location request timed out. Please try again."
+        }
+
+        setLocationError(message)
+        setLocationLoading(false)
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 0,
+      }
+    )
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setLoading(true)
 
-    // <CHANGE> Send data to backend with location coordinates
+    const latitude = Number(formData.latitude)
+    const longitude = Number(formData.longitude)
+
+    if (
+      formData.latitude.trim() === "" ||
+      formData.longitude.trim() === "" ||
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude) ||
+      latitude < -90 ||
+      latitude > 90 ||
+      longitude < -180 ||
+      longitude > 180
+    ) {
+      setLocationError("Please obtain a valid GPS location before posting food.")
+      return
+    }
+
+    if (!formData.address.trim()) {
+      setLocationError("Please enter the pickup address.")
+      return
+    }
+
+    const expiryDate = new Date(formData.expiryTime)
+
+    if (!formData.expiryTime || Number.isNaN(expiryDate.getTime())) {
+      setLocationError("Please enter a valid expiry date.")
+      return
+    }
+
+    if (expiryDate <= new Date()) {
+      setLocationError("Expiry time must be in the future.")
+      return
+    }
+
+    setLoading(true)
+    setLocationError("")
+
     try {
       await onSubmit({
         title: formData.title,
@@ -45,10 +139,10 @@ export default function PostFoodModal({ onClose, onSubmit }: PostFoodModalProps)
         category: formData.category,
         quantity: parseInt(formData.quantity),
         unit: formData.unit,
-        expiryTime: new Date(formData.expiryTime).toISOString(),
-        latitude: parseFloat(formData.latitude),
-        longitude: parseFloat(formData.longitude),
-        address: formData.address,
+        expiryTime: expiryDate.toISOString(),
+        latitude,
+        longitude,
+        address: formData.address.trim(),
       })
     } catch (error) {
       console.error("Error posting food:", error)
@@ -151,6 +245,27 @@ export default function PostFoodModal({ onClose, onSubmit }: PostFoodModalProps)
                 required
               />
             </div>
+
+            <Button
+              type="button"
+              onClick={handleGetLocation}
+              disabled={locationLoading}
+              variant="outline"
+              className="w-full mt-3"
+            >
+              <LocateFixed className="w-4 h-4 mr-2" />
+              {locationLoading ? "Getting location..." : "Use My Current Location"}
+            </Button>
+
+            {locationObtained && (
+              <p className="text-sm text-emerald-600 mt-2">
+                ✓ GPS location obtained successfully.
+              </p>
+            )}
+
+            {locationError && (
+              <p className="text-sm text-red-600 mt-2">{locationError}</p>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-4">
@@ -159,7 +274,7 @@ export default function PostFoodModal({ onClose, onSubmit }: PostFoodModalProps)
               <Input
                 type="number"
                 name="latitude"
-                step="0.0001"
+                step="any"
                 value={formData.latitude}
                 onChange={handleChange}
                 required
@@ -170,7 +285,7 @@ export default function PostFoodModal({ onClose, onSubmit }: PostFoodModalProps)
               <Input
                 type="number"
                 name="longitude"
-                step="0.0001"
+                step="any"
                 value={formData.longitude}
                 onChange={handleChange}
                 required
@@ -194,7 +309,7 @@ export default function PostFoodModal({ onClose, onSubmit }: PostFoodModalProps)
             <Button type="button" onClick={onClose} variant="outline" className="flex-1 bg-transparent">
               Cancel
             </Button>
-            <Button type="submit" disabled={loading} className="flex-1 bg-emerald-600 hover:bg-emerald-700">
+            <Button type="submit" disabled={loading || locationLoading} className="flex-1 bg-emerald-600 hover:bg-emerald-700">
               {loading ? "Posting..." : "Post Item"}
             </Button>
           </div>
