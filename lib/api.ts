@@ -1,3 +1,4 @@
+
 // mealmitra/lib/api.ts
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"
@@ -60,6 +61,10 @@ export const receiverAPI = {
   getNearbyFood: (radiusKm = 10) => apiCall(`/receiver/nearby-food?radiusKm=${radiusKm}`),
   requestFood: (data: any) => apiCall("/receiver/request-food", { method: "POST", body: JSON.stringify(data) }),
   getMyRequests: () => apiCall("/receiver/my-requests"),
+
+  // Cancel a pending food request
+  cancelRequest: (requestId: string) =>
+    apiCall(`/receiver/request/${requestId}/cancel`, { method: "PUT" }),
 }
 
 // ===================== NOTIFICATIONS =====================
